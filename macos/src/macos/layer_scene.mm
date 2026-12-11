@@ -476,7 +476,10 @@ static BOOL NMOdoForceStatic(void) {
   for (int i = 0; i < dec; ++i) intPart /= 10ULL;
   NSInteger idig = NMOdoDigits(intPart); if (idig < 1) idig = 1;
   if (idig != _builtIntDigits || dec != _builtDec) { [self rebuild]; return; }   // 位数变化：按新字号整体重建
-  const NSTimeInterval dur = 0.12;
+  // 滚动时长与格数成正比：末位一次要滚多格时用更长时间连续滚完，避免
+  // 「0.12s 内糊成一片 + 静止」导致看起来反而比高位慢。每格约 0.04s，
+  // 上限略小于 tick 间隔(0.2s)保证不重叠。
+  const NSTimeInterval kPerStep = 0.04;
   for (NSInteger i = 0; i < (NSInteger)_slotLayers.count; ++i) {
     int exp = [_slotExp[i] intValue];
     int target = [self digitForExp:exp S:S];
@@ -489,6 +492,9 @@ static BOOL NMOdoForceStatic(void) {
     CGFloat toY = -(CGFloat)(cur + steps) * _cellH;
     CGFloat modelY = -(CGFloat)target * _cellH;
     CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.y"];
+    NSTimeInterval dur = steps * kPerStep;
+    if (dur < 0.055) dur = 0.055;
+    if (dur > 0.195) dur = 0.195;
     a.fromValue = @(fromY); a.toValue = @(toY); a.duration = dur;
     a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     a.removedOnCompletion = YES;
