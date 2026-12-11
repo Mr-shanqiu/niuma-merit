@@ -312,7 +312,7 @@ static BOOL NMOdoForceStatic(void) {
   if (_staticLayer) _staticLayer.hidden = NO;
   [CATransaction commit];
   [self snapToCurrent];
-  [self startTimerWithInterval:0.2 selector:@selector(tick:)];
+  [self startTimerWithInterval:0.05 selector:@selector(tick:)];   // 20Hz：足够表现 4 位小数末位高速滚动，避免采样混叠
   [self tick:nil];
 }
 - (void)teardownSlots {
@@ -476,10 +476,9 @@ static BOOL NMOdoForceStatic(void) {
   for (int i = 0; i < dec; ++i) intPart /= 10ULL;
   NSInteger idig = NMOdoDigits(intPart); if (idig < 1) idig = 1;
   if (idig != _builtIntDigits || dec != _builtDec) { [self rebuild]; return; }   // 位数变化：按新字号整体重建
-  // 滚动时长与格数成正比：末位一次要滚多格时用更长时间连续滚完，避免
-  // 「0.12s 内糊成一片 + 静止」导致看起来反而比高位慢。每格约 0.04s，
-  // 上限略小于 tick 间隔(0.2s)保证不重叠。
-  const NSTimeInterval kPerStep = 0.04;
+  // 20Hz 刷新下，每次动画恰好占用一个 tick(0.05s)，末位按真实速度滚动
+  // （¥500/天时约 58 格/秒 → 每 tick 约 3 格），不再因 5Hz 采样取模而"变慢"。
+  const NSTimeInterval kTickInterval = 0.05;
   for (NSInteger i = 0; i < (NSInteger)_slotLayers.count; ++i) {
     int exp = [_slotExp[i] intValue];
     int target = [self digitForExp:exp S:S];
@@ -492,10 +491,7 @@ static BOOL NMOdoForceStatic(void) {
     CGFloat toY = -(CGFloat)(cur + steps) * _cellH;
     CGFloat modelY = -(CGFloat)target * _cellH;
     CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.y"];
-    NSTimeInterval dur = steps * kPerStep;
-    if (dur < 0.055) dur = 0.055;
-    if (dur > 0.195) dur = 0.195;
-    a.fromValue = @(fromY); a.toValue = @(toY); a.duration = dur;
+    a.fromValue = @(fromY); a.toValue = @(toY); a.duration = kTickInterval;
     a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     a.removedOnCompletion = YES;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
