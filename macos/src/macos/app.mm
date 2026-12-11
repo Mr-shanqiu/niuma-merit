@@ -3552,6 +3552,25 @@ static NSString *NMCultivationTitle(int level) {
   } else if (type==kCGEventKeyUp) {
     _reminderActivity.Observe(niuma::reminder::ActivitySampler::Event::KeyUp,ReminderContinuousTimeMs());
     return;
+  } else if (type==kCGEventFlagsChanged) {
+    // 修饰键（Cmd/Shift/Option/Ctrl/CapsLock）按下发 flagsChanged，不是 KeyDown。
+    // 只在“按下”（对应修饰位由 0→1）计 1；松开不计。
+    if (!event) return;
+    const CGEventFlags flags = CGEventGetFlags(event);
+    const CGEventFlags modMask = kCGEventFlagMaskCommand | kCGEventFlagMaskShift |
+        kCGEventFlagMaskAlternate | kCGEventFlagMaskControl | kCGEventFlagMaskAlphaShift;
+    static CGEventFlags sPrevMods = 0;   // 上次的修饰位
+    const CGEventFlags nowMods = flags & modMask;
+    const bool pressed = (nowMods & ~sPrevMods) != 0;   // 有新的修饰键被按下
+    sPrevMods = nowMods;
+    if (pressed) {
+      _reminderActivity.Observe(niuma::reminder::ActivitySampler::Event::KeyDown,ReminderContinuousTimeMs());
+      [mailbox record:kCGEventKeyDown wall:std::time(nullptr)
+          uptime:NSProcessInfo.processInfo.systemUptime
+          scrollTicks:0 phase:0 momentum:0 autorepeat:NO keycode:-1];
+      dispatch_source_t n=self.inputNotification; if(n) dispatch_source_merge_data(n,1);
+    }
+    return;
   } else {
     auto activityEvent=type==kCGEventKeyDown ? niuma::reminder::ActivitySampler::Event::KeyDown :
       type==kCGEventScrollWheel ? niuma::reminder::ActivitySampler::Event::ScrollPulse : niuma::reminder::ActivitySampler::Event::Click;
@@ -3562,8 +3581,13 @@ static NSString *NMCultivationTitle(int level) {
       phase=(std::uint32_t)CGEventGetIntegerValueField(event,kCGScrollWheelEventScrollPhase);
       momentum=(std::uint32_t)CGEventGetIntegerValueField(event,kCGScrollWheelEventMomentumPhase);
     }
+    BOOL autorepeat = NO; long long keycode = -1;
+    if (type==kCGEventKeyDown && event) {
+      autorepeat = CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) != 0;
+      keycode = CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode);
+    }
     [mailbox record:type wall:std::time(nullptr) uptime:NSProcessInfo.processInfo.systemUptime
-        scrollTicks:scrollTicks phase:phase momentum:momentum];
+        scrollTicks:scrollTicks phase:phase momentum:momentum autorepeat:autorepeat keycode:keycode];
   }
   dispatch_source_t notification=self.inputNotification;
   if(notification) dispatch_source_merge_data(notification,1);
@@ -4081,6 +4105,7 @@ static NSString *NMCultivationTitle(int level) {
       self.eventTapRecoveryStopped || !self.eventTapOperationInProgress || self.eventTap) return;
   self.globalCountConfirmed = NO;
   CGEventMask mask = CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp) |
+                     CGEventMaskBit(kCGEventFlagsChanged) |
                      CGEventMaskBit(kCGEventLeftMouseDown) |
                      CGEventMaskBit(kCGEventRightMouseDown) |
                      CGEventMaskBit(kCGEventOtherMouseDown) |

@@ -16,13 +16,18 @@ namespace niuma { namespace macos {
 struct ScrollTickCounter {
   // One tick adds one merit. Continuous (trackpad / precision) deltas are in
   // pixels; this is the calibrated pixels-per-notch. Line-based wheels report
-  // lines, where one line already equals one tick.
-  static constexpr double kPixelsPerTick = 10.0;
-  // Guard abnormal single events and a runaway single gesture. Both values
-  // are calibration constants for real hardware; momentum counts but stays
-  // inside the same gesture and is bounded by kMaxTicksPerGesture.
-  static constexpr double kMaxTicksPerEvent = 4.0;
-  static constexpr double kMaxTicksPerGesture = 30.0;
+  // lines; a classic mouse notch is ~3 lines, so one notch ~= one merit.
+  // 校准：触控板约 40 像素 = 1 功德；外置鼠标约 3 行 = 1 功德（对齐 Windows
+  // 「物理一格 WHEEL_DELTA=120 = 1 功德」的体感）。旧值 10 像素/1 行太小，
+  // 快速滚动时每事件吃满上限、连续事件叠加导致计数激增。
+  static constexpr double kPixelsPerTick = 40.0;
+  static constexpr double kLinesPerTick = 3.0;
+  // Guard abnormal single events and a runaway single gesture. 单事件最多 1 个
+  // 刻度，避免快速滚动时一个大事件一次跳多格；整次手势仍封顶。
+  static constexpr double kMaxTicksPerEvent = 5.0;
+  // 整次手势硬上限：一次手指滑动/一次滚轮连滚最多计这么多功德，避免快速
+  // 滚动时碎事件累计出几十上百。对齐「一次手势≈几格」的体感。
+  static constexpr double kMaxTicksPerGesture = 5.0;
   // Wheels that expose no scroll phase use an idle gap to start a new gesture.
   static constexpr double kIdleGestureGap = 0.35;
 
@@ -41,28 +46,21 @@ struct ScrollTickCounter {
   // distanceTicks: absolute magnitude for this event in tick units. phase /
   // momentum: raw kCGScrollPhase* / kCGMomentumScrollPhase* values. Returns
   // the number of whole ticks to add now (0..kMaxTicksPerEvent).
-  int Consume(double distanceTicks, std::uint32_t phase, std::uint32_t momentum, double now) {
+  // 一次连续滚动（不间断）只计 1 次，与距离/事件数无关。
+  // 手势边界：phase Began，或（无 phase 的外置鼠标）空闲超过 kIdleGestureGap。
+  // 惯性(momentum)阶段一律不计。返回 1=本次手势首次计数，0=不计数。
+  int Consume(double /*distanceTicks*/, std::uint32_t phase, std::uint32_t momentum, double now) {
     const bool began = (phase & 1u) != 0;                 // kCGScrollPhaseBegan
     const bool hasPhase = phase != 0 || momentum != 0;
     const double idle = now - lastEventTime;
-    if (began || !gestureActive) {
-      BeginGesture(now);                                  // finger re-landed / first event
-    } else if (!hasPhase && idle > kIdleGestureGap) {
-      BeginGesture(now);                                  // classic wheel: pause == new gesture
-    }
+    bool newGesture = false;
+    if (!gestureActive) newGesture = true;
+    else if (began) newGesture = true;
+    else if (!hasPhase && idle > kIdleGestureGap) newGesture = true;
     lastEventTime = now;
-    if (!std::isfinite(distanceTicks) || distanceTicks < 0.0) distanceTicks = 0.0;
-    if (distanceTicks > kMaxTicksPerEvent) residue = 0.0; // abnormal jump: do not bank residue
-    residue += std::min(distanceTicks, kMaxTicksPerEvent);
-    int ticks = 0;
-    while (residue >= 1.0) {
-      if (gestureTicks >= kMaxTicksPerGesture) { residue = 0.0; break; }
-      residue -= 1.0;
-      gestureTicks += 1.0;
-      ++ticks;
-      if (ticks >= static_cast<int>(kMaxTicksPerEvent)) { residue = std::fmod(residue, 1.0); break; }
-    }
-    return ticks;
+    if (momentum != 0) return 0;                          // 惯性不计
+    if (newGesture) { BeginGesture(now); gestureTicks = 1.0; return 1; }
+    return 0;                                             // 同一手势内不再计
   }
 };
 
@@ -79,6 +77,9 @@ inline double ScrollTickDistance(CGEventRef event) {
     return std::hypot(dx, dy) / ScrollTickCounter::kPixelsPerTick;
   }
   // Line-based wheel: fixed-point line delta keeps fractional lines.
+  // 约 kLinesPerTick 行 = 1 功德（外置鼠标一格 ~3 行）。快速滚动时系统会把
+  // 多格合并成一个事件（FixedPtDelta 可能 5~10 行），除以 kLinesPerTick 后
+  // 仍由 kMaxTicksPerEvent 截断，不再一次跳多格。
   double dx = static_cast<double>(
       CGEventGetIntegerValueField(event, kCGScrollWheelEventFixedPtDeltaAxis1)) / 65536.0;
   double dy = static_cast<double>(
@@ -87,9 +88,9 @@ inline double ScrollTickDistance(CGEventRef event) {
   if (lines <= 0.0) {
     dx = static_cast<double>(CGEventGetIntegerValueField(event, kCGScrollWheelEventPointDeltaAxis1));
     dy = static_cast<double>(CGEventGetIntegerValueField(event, kCGScrollWheelEventPointDeltaAxis2));
-    lines = std::hypot(dx, dy) / ScrollTickCounter::kPixelsPerTick;
+    return std::hypot(dx, dy) / ScrollTickCounter::kPixelsPerTick;
   }
-  return lines;
+  return lines / ScrollTickCounter::kLinesPerTick;
 }
 
 }}  // namespace niuma::macos
@@ -127,11 +128,14 @@ class NMSynchronizedActivity {
   time_t _lastWallSecond;
   NSString *_dateKey;
   CGEventType _disabled;
+  long long _holdKeycode;   // 当前按住的键（长按封顶用）
+  int _holdCount;           // 本次按住已计次数
 }
 - (instancetype)initWithTotal:(long long)total;
 - (void)configureCheckFrom:(double)start until:(double)end enabled:(BOOL)enabled;
 - (void)record:(CGEventType)type wall:(time_t)wall uptime:(double)uptime
-        scrollTicks:(double)scrollTicks phase:(std::uint32_t)phase momentum:(std::uint32_t)momentum;
+        scrollTicks:(double)scrollTicks phase:(std::uint32_t)phase momentum:(std::uint32_t)momentum
+        autorepeat:(BOOL)autorepeat keycode:(long long)keycode;
 - (void)invalidateDate;
 - (void)disabled:(CGEventType)type;
 - (NSDictionary *)take;
@@ -148,7 +152,8 @@ class NMSynchronizedActivity {
 - (void)invalidateDate { [_lock lock];_lastWallSecond=-1;[_lock unlock]; }
 - (void)disabled:(CGEventType)type { [_lock lock]; _disabled=type; [_lock unlock]; }
 - (void)record:(CGEventType)type wall:(time_t)wall uptime:(double)uptime
-    scrollTicks:(double)scrollTicks phase:(std::uint32_t)phase momentum:(std::uint32_t)momentum {
+    scrollTicks:(double)scrollTicks phase:(std::uint32_t)phase momentum:(std::uint32_t)momentum
+    autorepeat:(BOOL)autorepeat keycode:(long long)keycode {
   [_lock lock];
   ++_events;
   BOOL checking=_checking && uptime>=_checkStart && uptime<_checkEnd;
@@ -160,8 +165,17 @@ class NMSynchronizedActivity {
   // accumulated distance tick (F0), so fast/continuous scrolling is no longer
   // folded into a single count; momentum stays inside the same gesture.
   NSUInteger increments=1;
-  if(type==kCGEventScrollWheel)
+  if(type==kCGEventScrollWheel) {
     increments=(NSUInteger)_scrollCounter.Consume(scrollTicks,phase,momentum,uptime);
+  } else if(type==kCGEventKeyDown) {
+    // 长按：用系统 Autorepeat 标志判定（本机实测可靠：长按重复 rep=1，
+    // 正常工作打字 rep=0）。同一次按住累计封顶 kMaxHoldTicks，超过不再加，
+    // 保留长按意义又避免数值爆炸。
+    const int kMaxHoldTicks = 10;
+    if(!autorepeat) { _holdKeycode = keycode; _holdCount = 1; increments = 1; }
+    else if(keycode == _holdKeycode && _holdCount < kMaxHoldTicks) { ++_holdCount; increments = 1; }
+    else { increments = 0; }
+  }
   if(checking) _checkExpected+=increments;
   // F4: 按事件发生的本地时间归桶。每个实际计数增量都记入对应 15 分钟桶。
   std::string curveKey; int curveBucket=-1;
