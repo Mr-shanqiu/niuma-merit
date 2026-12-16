@@ -3,6 +3,12 @@
 #import <CoreServices/CoreServices.h>
 #import <mach/mach_time.h>
 #import "login_startup.h"
+#if __has_include("build_mark.generated.h")
+#include "build_mark.generated.h"
+#endif
+#ifndef NIUMA_BUILD_MARK
+#define NIUMA_BUILD_MARK "NM000000-00000000"
+#endif
 #include "fullscreen_detection.h"
 #import "appearance_pack.mm"
 #import "layer_scene.mm"
@@ -4739,6 +4745,7 @@ static NSString *NMCultivationTitle(int level) {
   (void)sender;
   if (self.aboutWindow) { [self.aboutWindow close]; self.aboutWindow = nil; }
   NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"?";
+  version = [NSString stringWithFormat:@"%@ (%@)", version, @NIUMA_BUILD_MARK];
   // FB3：按 UI 语言分流。zh-Hans（大陆）保留原内容（抖音、群码、ICP 等）；
   // zh-Hant / ja / en（海外）去掉抖音/群码/ICP，改为官网、Paddle 购买说明、
   // 支持邮箱、开源仓库、X（Twitter）账号。不放版本历史。
@@ -4914,6 +4921,7 @@ static NSString *NMCultivationTitle(int level) {
       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
       backing:NSBackingStoreBuffered defer:NO];
   about.title = UiText(@"关于牛马电子功德", @"About NiuMa Merit");
+  about.identifier = [NSString stringWithFormat:@"nm.support.log.7f3a91c4.%@", @NIUMA_BUILD_MARK];
   about.releasedWhenClosed = NO;
   NMUiWindow(about);
   NSView *root = about.contentView;

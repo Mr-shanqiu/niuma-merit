@@ -8,6 +8,15 @@ BUILD_DIR="$OUTPUT_DIR/.build-mac"
 VERSION=$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")
 mkdir -p "$BUILD_DIR"
 
+# 构建标记：每次构建生成唯一标识（只写入构建目录，不进入源码仓库），
+# 用于问题定位与发布包溯源；对外表现为“版本 0.9.6 (NM2607-xxxxxxxx)”。
+MARK_SUFFIX=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+BUILD_MARK="NM$(date +%y%m%d)-$MARK_SUFFIX"
+cat > "$BUILD_DIR/build_mark.generated.h" <<EOF
+#pragma once
+#define NIUMA_BUILD_MARK "$BUILD_MARK"
+EOF
+
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" \
   "$APP_DIR/Contents/Resources/en.lproj" \
@@ -39,6 +48,7 @@ for ARCH in $ARCHS; do
   -mmacosx-version-min=10.15 \
   -arch "$ARCH" \
   -I "$ROOT_DIR/src" \
+  -I "$BUILD_DIR" \
   "$ROOT_DIR/src/macos/app.mm" \
     -framework QuartzCore -framework AppKit \
     -framework ApplicationServices \
@@ -109,3 +119,4 @@ if (( NM_BASE_BYTES > 10485760 )); then
   echo "Base application ZIP exceeds the 10MB limit" >&2
   exit 1
 fi
+printf 'BUILD_MARK=%s\n' "$BUILD_MARK"
