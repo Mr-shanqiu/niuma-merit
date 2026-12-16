@@ -53,6 +53,9 @@ struct InputService::Impl {
   ScrollTickCounter scrollCounter;
   bool scrollSeen = false;
   ULONGLONG lastScrollTickMs = 0;
+  // 长按判定：记录每个虚拟键当前是否处于按下状态（低层钩子的自动重复表现为
+  // 同键连续 WM_KEYDOWN 而无中间 WM_KEYUP）。
+  std::array<bool, 256> keyDown{};
   ULONGLONG nextNotify = 0;
   ULONGLONG nextReminder = 0;
   std::uint64_t nextOpportunityId = 0;
@@ -156,7 +159,8 @@ struct InputService::Impl {
 
   ObserveResult Observe(InputKind kind, bool injected, ULONGLONG now,
                         client::core::LocalDate date, int scrollTicks,
-                        int minuteOfDay, bool global = true) noexcept {
+                        int minuteOfDay, bool global = true,
+                        int keycode = -1, bool autorepeat = false) noexcept {
     auto& check = view.selfCheck;
     const bool observing = global && kind != InputKind::KeyUp && check.active &&
         now >= check.startsMs && now < check.endsMs;
@@ -168,7 +172,7 @@ struct InputService::Impl {
     // frame or UI message needs to be replayed for the core to make progress.
     core.AdvanceAnimation(now);
     const auto result =
-        core.Observe(InputEvent{kind, injected, now, date, scrollTicks, minuteOfDay});
+        core.Observe(InputEvent{kind, injected, now, date, scrollTicks, minuteOfDay, autorepeat, keycode});
     if (global && result == ObserveResult::Counted) view.observedGlobalCount = true;
     if (observing) {
       if (kind == InputKind::KeyDown) ++check.keys;
@@ -212,8 +216,15 @@ struct InputService::Impl {
       const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
       const bool injected = (event->flags & (LLKHF_INJECTED | LLKHF_LOWER_IL_INJECTED)) != 0;
       const auto now = GetTickCount64();
+      const unsigned vk = event->vkCode;
+      bool autorepeat = false;
+      if (vk < 256) {
+        if (down) { autorepeat = self->keyDown[vk]; self->keyDown[vk] = true; }
+        else { self->keyDown[vk] = false; }
+      }
       const auto result = self->Observe(down ? InputKind::KeyDown : InputKind::KeyUp, injected, now,
-                                        InputService::CaptureLocalDate(), 0, -1);
+                                        InputService::CaptureLocalDate(), 0, -1, true,
+                                        static_cast<int>(vk), autorepeat);
 #if defined(NIUMA_INPUT_SERVICE_DIAGNOSTICS)
       if (down && result == ObserveResult::Counted && diagnostic.onCountedKey) {
         LARGE_INTEGER counted{};

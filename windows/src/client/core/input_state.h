@@ -35,6 +35,10 @@ struct InputEvent {
   // `date` from one system-time read. < 0 means "not applicable" and the
   // event contributes no bucket (coverage/mark heartbeat carry that instead).
   int minuteOfDay = -1;
+  // 键盘长按封顶（与 macOS 同步）：平台层标记该 KeyDown 是否为同键自动重复，
+  // 并提供虚拟键码供同一个键的按住次数累计。keycode < 0 表示不适用。
+  bool autorepeat = false;
+  int keycode = -1;
 };
 
 struct DailyTotal {
@@ -100,6 +104,8 @@ class InputCore {
   static constexpr int kMinStrikeMs = 120;
   static constexpr int kMaxStrikeMs = 240;
   static constexpr double kTempoFactor = 1.05;
+  // 长按同一键最多计 10 次（保留长按意义、避免数值爆炸；与 macOS 同步）。
+  static constexpr int kMaxHoldTicks = 10;
 
   // F4 recent-curve ring capacity: retention window (60) plus a small margin.
   // Each slot carries one local day's 96 buckets + coverage; 64 * ~790B ≈ 50KB.
@@ -183,6 +189,9 @@ class InputCore {
   bool hasObservedTime_ = false;
   bool hasCountTime_ = false;
   bool hasScrollTime_ = false;
+  // 长按封顶：当前按住的键与已计次数（松开或换键重置）。
+  int holdKeycode_ = -1;
+  int holdCount_ = 0;
 };
 
 }  // namespace niuma::client::core

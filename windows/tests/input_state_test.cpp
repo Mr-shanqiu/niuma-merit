@@ -207,6 +207,40 @@ int main() {
     CHECK(out[0].day.CoveredSum() == 10);
   }
 
+  // --- 长按封顶：同键自动重复最多计 kMaxHoldTicks 次；松开/换键重置 ---
+  {
+    InputCore core;
+    CHECK(core.Initialize(0, kDay, nullptr, 0));
+    InputEvent down = Event(InputKind::KeyDown, 1000, kDay);
+    down.keycode = 0;                 // 'A'
+    CHECK(core.Observe(down) == ObserveResult::Counted);
+    int counted = 1;
+    for (int i = 1; i <= 40; ++i) {
+      InputEvent rep = Event(InputKind::KeyDown, 1000 + static_cast<std::uint64_t>(i) * 30, kDay);
+      rep.keycode = 0; rep.autorepeat = true;
+      if (core.Observe(rep) == ObserveResult::Counted) ++counted;
+    }
+    CHECK(counted == InputCore::kMaxHoldTicks);   // 长按封顶 10
+    // 松开后重新长按：重新计满 10。
+    InputEvent up = Event(InputKind::KeyUp, 3000, kDay);
+    up.keycode = 0;
+    CHECK(core.Observe(up) == ObserveResult::Ignored);
+    InputEvent down2 = Event(InputKind::KeyDown, 3001, kDay);
+    down2.keycode = 0;
+    CHECK(core.Observe(down2) == ObserveResult::Counted);
+    int second = 1;
+    for (int i = 1; i <= 20; ++i) {
+      InputEvent rep = Event(InputKind::KeyDown, 3001 + static_cast<std::uint64_t>(i) * 30, kDay);
+      rep.keycode = 0; rep.autorepeat = true;
+      if (core.Observe(rep) == ObserveResult::Counted) ++second;
+    }
+    CHECK(second == InputCore::kMaxHoldTicks);
+    // 换键：换键后的普通按下计 1。
+    InputEvent other = Event(InputKind::KeyDown, 5000, kDay);
+    other.keycode = 11;               // 'B'
+    CHECK(core.Observe(other) == ObserveResult::Counted);
+  }
+
   if (g_fail == 0) {
     std::printf("input_state_test: OK (%d checks)\n", g_checks);
     return 0;

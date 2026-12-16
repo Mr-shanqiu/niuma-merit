@@ -297,8 +297,24 @@ ObserveResult InputCore::Observe(const InputEvent& event) noexcept {
     }
     reminder_.Observe(activity, event.monotonicMs);
   }
-  if (event.kind == InputKind::KeyUp) return ObserveResult::Ignored;
+  if (event.kind == InputKind::KeyUp) {
+    // 松开当前按住的键：结束本次长按计数，下一次按下重新从 1 开始。
+    if (event.keycode >= 0 && event.keycode == holdKeycode_) { holdKeycode_ = -1; holdCount_ = 0; }
+    return ObserveResult::Ignored;
+  }
   int operations = 1;
+  if (event.kind == InputKind::KeyDown) {
+    // 长按封顶（与 macOS 同步）：同键自动重复累计最多 kMaxHoldTicks 次；
+    // 换键或重新按下则重置。
+    if (!event.autorepeat) {
+      holdKeycode_ = event.keycode; holdCount_ = 1;
+    } else if (event.keycode >= 0 && event.keycode == holdKeycode_) {
+      if (holdCount_ >= kMaxHoldTicks) return ObserveResult::Ignored;
+      ++holdCount_;
+    } else {
+      holdKeycode_ = event.keycode; holdCount_ = 1;
+    }
+  }
   if (event.kind == InputKind::Scroll) {
     // F0: the caller converts wheel delta into ticks; a non-positive tick
     // count means this physical event produced no whole merit unit (sub-tick
@@ -331,6 +347,8 @@ void InputCore::AdvanceAnimation(std::uint64_t monotonicMs) noexcept {
 void InputCore::RestartListeners() noexcept {
   Increment(view_.epoch);
   view_.keyboardAvailable = view_.mouseAvailable = false;
+  holdKeycode_ = -1; holdCount_ = 0;   // 监听器重启：长按状态清零
+  hasScrollTime_ = false;
   reminder_.ResetForListenerRestart();
   RefreshReminderView();
   Changed();
