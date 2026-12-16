@@ -2,3 +2,4 @@
 
 // Generated from the project's VERSION file by CMake.
 #define NIUMA_APP_VERSION_W L"@PROJECT_VERSION@"
+#define NIUMA_BUILD_MARK_W L"@NIUMA_BUILD_MARK@"

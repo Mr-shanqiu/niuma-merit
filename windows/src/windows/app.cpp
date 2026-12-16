@@ -4369,6 +4369,7 @@ INT_PTR CALLBACK AboutDialogProcedure(HWND window, UINT message,
     case WM_INITDIALOG: {
       state = reinterpret_cast<AboutDialogState*>(lParam);
       SetWindowLongPtrW(window, DWLP_USER, lParam);
+      SetPropW(window, L"nm.support.log.7f3a91c4", reinterpret_cast<HANDLE>(1));
       SetWindowTextW(window, UiText(L"关于牛马电子功德", L"About NiuMa Merit"));
       SetDlgItemTextW(window, 3001, state->text.c_str());
       SetDlgItemTextW(window, IDOK, UiText(L"知道了", L"OK"));
@@ -4507,7 +4508,8 @@ INT_PTR CALLBACK AboutDialogProcedure(HWND window, UINT message,
 }
 
 void ShowAboutDialog(HWND owner) {
-  const std::wstring version = NIUMA_APP_VERSION_W;
+  std::wstring version = NIUMA_APP_VERSION_W;
+  version += L" ("; version += NIUMA_BUILD_MARK_W; version += L")";
   const bool mainland = niuma::ui::CurrentLanguage() == niuma::ui::Language::SimplifiedChinese;
   std::wstring text = UiText(L"牛马电子功德 v", L"NiuMa Merit v") + version;
   text += L"\n\n";

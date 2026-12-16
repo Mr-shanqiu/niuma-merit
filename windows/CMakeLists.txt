@@ -43,6 +43,11 @@ add_library(niuma-windows-appearance-loader STATIC src/windows/runtime/appearanc
 target_link_libraries(niuma-windows-appearance-loader PUBLIC
   Threads::Threads user32 gdiplus ole32 niuma-windows-scenes)
 
+# 构建标记：每次构建生成唯一标识（仅进入构建产物），用于发布包溯源。
+string(TIMESTAMP NIUMA_BUILD_DATE "%y%m%d" UTC)
+string(RANDOM LENGTH 8 ALPHABET 0123456789abcdef NIUMA_BUILD_SUFFIX)
+set(NIUMA_BUILD_MARK "NM${NIUMA_BUILD_DATE}-${NIUMA_BUILD_SUFFIX}")
+message(STATUS "BUILD_MARK=${NIUMA_BUILD_MARK}")
 configure_file(src/windows/app.rc "${CMAKE_CURRENT_BINARY_DIR}/niuma-app.rc" @ONLY)
 configure_file(src/app_version.h.in "${CMAKE_CURRENT_BINARY_DIR}/app_version.h" @ONLY)
 configure_file(src/windows/app.manifest "${CMAKE_CURRENT_BINARY_DIR}/app.manifest" COPYONLY)
