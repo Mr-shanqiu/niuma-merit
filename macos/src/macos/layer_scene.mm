@@ -606,6 +606,7 @@ static BOOL NMOdoForceStatic(void) {
 - (void)play:(NSTimeInterval)duration;
 - (void)play:(NSTimeInterval)duration atTime:(CFTimeInterval)start;
 - (void)stop;
+- (void)stopArtwork;
 @end
 
 static void NMNoImplicit(void (^changes)(void)) {
@@ -839,6 +840,13 @@ static void NMSetSceneText(CATextLayer *layer, NSString *value, CGFloat size, NS
 }
 - (void)stop {
   [self.encouragerOdometer stop];
+  [self.feedback removeAllAnimations];
+  for(NSArray<CALayer *> *node in self.nodes) for(CALayer *layer in node)
+    if(layer.animationKeys.count) [layer removeAllAnimations];
+}
+- (void)stopArtwork {
+  // 仅结束敲击/反馈动画。里程表由自己的 20Hz 定时器驱动，
+  // 不能在这里停——否则每次敲击结束都会冻结金额滚动约 1 秒。
   [self.feedback removeAllAnimations];
   for(NSArray<CALayer *> *node in self.nodes) for(CALayer *layer in node)
     if(layer.animationKeys.count) [layer removeAllAnimations];

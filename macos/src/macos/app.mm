@@ -604,6 +604,7 @@ static CGEventRef EventTapCallback(CGEventTapProxy, CGEventType, CGEventRef, voi
 @property(nonatomic, strong) NSStatusItem *visibilityStatusItem;
 @property(nonatomic) BOOL appearanceHidden;
 @property(nonatomic) BOOL displaySuspended;
+@property(nonatomic) BOOL fullscreenCheckInFlight;   // 全屏检测在后台队列中：防重入
 @property(nonatomic) BOOL screenLocked;
 @property(nonatomic) BOOL systemSleeping;
 @property(nonatomic, strong) MeritView *view;
@@ -4221,7 +4222,7 @@ static NSString *NMCultivationTitle(int level) {
 - (void)animate:(NSTimer *)timer {
   (void)timer; self.strikeActive=NO;self.view.pendingAnimationDuration=0;
   [self.animationTimer invalidate]; self.animationTimer=nil;
-  [self.view.renderer stop];
+  [self.view.renderer stopArtwork];   // 只收尾敲击动画；里程表继续滚动，避免停顿
 }
 - (void)stopAnimation {
   [self.animationTimer invalidate]; self.animationTimer=nil;
@@ -4230,37 +4231,55 @@ static NSString *NMCultivationTitle(int level) {
 
 - (void)refreshAppearanceVisibility:(id)sender {
   (void)sender;
-  BOOL fullscreen=NO;
-  if(_visibility.autoHideFullscreen) {
-    NSScreen *screen=self.window.screen ?: NSScreen.mainScreen;
-    CGDirectDisplayID display=[screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
-    CGRect target=CGDisplayBounds(display);
+  // 全屏检测要问窗口服务器要「全部窗口」列表（同步 IPC，打字/点击时可能卡几百毫秒）。
+  // 因此放到后台队列执行，主线程只负责取屏幕参数与最终应用，避免拖慢 20Hz 里程表。
+  if(!_visibility.autoHideFullscreen || (gIsolatedAcceptance && !gAcceptancePhysicalInput)) {
+    if(!gIsolatedAcceptance || gAcceptancePhysicalInput) _visibility.fullscreen=NO;
+    if (!_visibility.fullscreen) _visibility.showDuringFullscreen = false;
+    [self applyAppearanceVisibility];
+    return;
+  }
+  NSScreen *screen=self.window.screen ?: NSScreen.mainScreen;
+  if(!screen) { [self applyAppearanceVisibility]; return; }
+  const CGDirectDisplayID display=[screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
+  const CGRect target=CGDisplayBounds(display);
+  // NSScreen uses bottom-left coordinates; window-server bounds use top-left.
+  // Convert usable-frame margins into the display's coordinate space.
+  const NSRect frame=screen.frame, usable=screen.visibleFrame;
+  const double sx=frame.size.width>0 ? target.size.width/frame.size.width : 1;
+  const double sy=frame.size.height>0 ? target.size.height/frame.size.height : 1;
+  const double left=(NSMinX(usable)-NSMinX(frame))*sx;
+  const double top=(NSMaxY(frame)-NSMaxY(usable))*sy;
+  const double right=(NSMaxX(usable)-NSMaxX(frame))*sx;
+  const double bottom=(NSMinY(usable)-NSMinY(frame))*sy;
+  if(self.fullscreenCheckInFlight) return;   // 上一次检测还没回来：跳过本次，避免堆积
+  self.fullscreenCheckInFlight=YES;
+  __weak MeritController *weakSelf=self;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
     CFArrayRef windowInfo=CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID);
     std::vector<niuma::macos::FullscreenRect> visible;
-    for(NSDictionary *info in (__bridge NSArray *)windowInfo) {
-      if([info[(__bridge NSString *)kCGWindowLayer] intValue]!=0) continue;
-      CGRect bounds{};if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)info[(__bridge NSString *)kCGWindowBounds],&bounds)) continue;
-      visible.push_back({bounds.origin.x,bounds.origin.y,bounds.size.width,bounds.size.height,
-                         [info[(__bridge NSString *)kCGWindowOwnerPID] intValue]});
+    if(windowInfo) {
+      for(NSDictionary *info in (__bridge NSArray *)windowInfo) {
+        if([info[(__bridge NSString *)kCGWindowLayer] intValue]!=0) continue;
+        CGRect bounds{};if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)info[(__bridge NSString *)kCGWindowBounds],&bounds)) continue;
+        visible.push_back({bounds.origin.x,bounds.origin.y,bounds.size.width,bounds.size.height,
+                           [info[(__bridge NSString *)kCGWindowOwnerPID] intValue]});
+      }
+      CFRelease(windowInfo);
     }
-    if(windowInfo) CFRelease(windowInfo);
-    // NSScreen uses bottom-left coordinates; window-server bounds use top-left.
-    // Convert usable-frame margins into the display's coordinate space.
-    NSRect frame=screen.frame, usable=screen.visibleFrame;
-    const double sx=frame.size.width>0 ? target.size.width/frame.size.width : 1;
-    const double sy=frame.size.height>0 ? target.size.height/frame.size.height : 1;
-    const double left=(NSMinX(usable)-NSMinX(frame))*sx;
-    const double top=(NSMaxY(frame)-NSMaxY(usable))*sy;
-    const double right=(NSMaxX(frame)-NSMaxX(usable))*sx;
-    const double bottom=(NSMinY(usable)-NSMinY(frame))*sy;
-    fullscreen=niuma::macos::FullscreenOnDisplay(
+    const BOOL fullscreen=niuma::macos::FullscreenOnDisplay(
         {target.origin.x,target.origin.y,target.size.width,target.size.height,0},
         {target.origin.x+left,target.origin.y+top,target.size.width-left-right,target.size.height-top-bottom,0},
         visible,getpid());
-  }
-  if(!gIsolatedAcceptance || gAcceptancePhysicalInput) _visibility.fullscreen=fullscreen;
-  if (!_visibility.fullscreen) _visibility.showDuringFullscreen = false;
-  [self applyAppearanceVisibility];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      MeritController *owner=weakSelf; if(!owner) return;
+      owner.fullscreenCheckInFlight=NO;
+      if(!owner->_visibility.autoHideFullscreen) return;
+      owner->_visibility.fullscreen=fullscreen;
+      if (!owner->_visibility.fullscreen) owner->_visibility.showDuringFullscreen = false;
+      [owner applyAppearanceVisibility];
+    });
+  });
 }
 
 - (void)applyAppearanceVisibility {
