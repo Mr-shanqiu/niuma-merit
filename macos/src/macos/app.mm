@@ -605,6 +605,7 @@ static CGEventRef EventTapCallback(CGEventTapProxy, CGEventType, CGEventRef, voi
 @property(nonatomic) BOOL appearanceHidden;
 @property(nonatomic) BOOL displaySuspended;
 @property(nonatomic) BOOL fullscreenCheckInFlight;   // 全屏检测在后台队列中：防重入
+@property(nonatomic, strong) NSWindow *aboutWindow;
 @property(nonatomic) BOOL screenLocked;
 @property(nonatomic) BOOL systemSleeping;
 @property(nonatomic, strong) MeritView *view;
@@ -804,6 +805,7 @@ static CGEventRef EventTapCallback(CGEventTapProxy, CGEventType, CGEventRef, voi
 - (void)removeEventTap;
 - (void)handleEventTapDisabled:(CGEventType)type;
 - (void)showAbout:(id)sender;
+- (void)closeAboutWindow:(id)sender;
 - (void)showAppearancePicker:(id)sender;
 - (BOOL)importOfficialMessagesAtPath:(NSString *)filename;
 - (void)showMeritCalendar:(id)sender;
@@ -4735,8 +4737,7 @@ static NSString *NMCultivationTitle(int level) {
 
 - (void)showAbout:(id)sender {
   (void)sender;
-  NSAlert *alert = [[NMUiAlert alloc] init];
-  alert.messageText = UiText(@"牛马电子功德", @"NiuMa Merit");
+  if (self.aboutWindow) { [self.aboutWindow close]; self.aboutWindow = nil; }
   NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"?";
   // FB3：按 UI 语言分流。zh-Hans（大陆）保留原内容（抖音、群码、ICP 等）；
   // zh-Hant / ja / en（海外）去掉抖音/群码/ICP，改为官网、Paddle 购买说明、
@@ -4904,8 +4905,29 @@ static NSString *NMCultivationTitle(int level) {
   langPopup.target = self;
   langPopup.action = @selector(uiLanguageChanged:);
   [content addSubview:langPopup];
+  // 与其他设置窗口一致：标准窗口（左上角只有红色关闭键），非模态。
+  const CGFloat winW = contentWidth + 44.0;
+  const CGFloat maxBodyH = MAX(240.0, NSHeight(visibleFrame) - 300.0);
+  const CGFloat bodyH = MIN(contentHeight, maxBodyH);
+  const CGFloat winH = bodyH + 150.0;
+  NSWindow *about = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, winW, winH)
+      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+      backing:NSBackingStoreBuffered defer:NO];
+  about.title = UiText(@"关于牛马电子功德", @"About NiuMa Merit");
+  about.releasedWhenClosed = NO;
+  NMUiWindow(about);
+  NSView *root = about.contentView;
+  NSImageView *iconView = [[NSImageView alloc] initWithFrame:NSMakeRect((winW - 64.0) / 2.0, winH - 96.0, 64, 64)];
+  iconView.image = NSApp.applicationIconImage;
+  iconView.imageScaling = NSImageScaleProportionallyUpOrDown;
+  [root addSubview:iconView];
+  NSTextField *nameLabel = [NSTextField labelWithString:UiText(@"牛马电子功德", @"NiuMa Merit")];
+  nameLabel.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+  nameLabel.alignment = NSTextAlignmentCenter;
+  nameLabel.frame = NSMakeRect(0, winH - 124.0, winW, 22);
+  [root addSubview:nameLabel];
   NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:
-      NSMakeRect(0, 0, contentWidth + scrollerWidth, MIN(contentHeight, 120.0))];
+      NSMakeRect(22, 62, contentWidth + scrollerWidth, bodyH)];
   scroll.borderType = NSNoBorder;
   scroll.drawsBackground = NO;
   scroll.hasVerticalScroller = YES;
@@ -4914,28 +4936,53 @@ static NSString *NMCultivationTitle(int level) {
   scroll.scrollerStyle = NSScrollerStyleLegacy;
   scroll.documentView = content;
   scroll.accessibilityLabel = UiText(@"关于牛马电子功德", @"About NiuMa Merit");
-  alert.informativeText = @"";
-  alert.accessoryView = scroll;
-  [alert addButtonWithTitle:UiText(@"知道了", @"OK")];
-  // Keep the native alert buttons outside the scroll area, reserving their actual layout height.
-  [alert layout];
-  CGFloat chromeHeight = NSHeight(alert.window.frame) - NSHeight(scroll.frame);
-  CGFloat availableHeight = MAX(1.0, NSHeight(visibleFrame) - 40.0 - chromeHeight);
-  [scroll setFrameSize:NSMakeSize(NSWidth(scroll.frame), MIN(contentHeight, availableHeight))];
-  [alert layout];
+  [root addSubview:scroll];
   [content scrollPoint:NSMakePoint(0, MAX(0.0, contentHeight - scroll.contentSize.height))];
-  [alert runModal];
+  NSButton *ok = [NSButton buttonWithTitle:UiText(@"知道了", @"OK") target:self action:@selector(closeAboutWindow:)];
+  ok.frame = NSMakeRect(winW - 122.0, 16, 100, 32);
+  ok.keyEquivalent = @"\r";
+  [root addSubview:ok];
+  self.aboutWindow = about;
+  [about center];
+  [about makeKeyAndOrderFront:nil];
 }
 
-// 「关于 → 界面语言」选择：保存偏好，重启后生效（NMCurrentUiLanguage 启动时读取）。
+- (void)closeAboutWindow:(id)sender {
+  (void)sender;
+  [self.aboutWindow close];
+  self.aboutWindow = nil;
+}
+
+// 「关于 → 界面语言」选择：保存偏好并询问是否立即重启（界面文案在启动时解析，需重启生效）。
 - (void)uiLanguageChanged:(NSPopUpButton *)sender {
   NSArray<NSString *> *tags = @[@"zh-Hans", @"zh-Hant", @"ja", @"en",
       @"ko", @"th", @"fr", @"es", @"de"];
   NSInteger i = sender.indexOfSelectedItem;
-  if (i >= 0 && i < (NSInteger)tags.count) {
-    [[NSUserDefaults standardUserDefaults] setObject:tags[(NSUInteger)i] forKey:@"NMUiLanguagePref"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
+  if (i < 0 || i >= (NSInteger)tags.count) return;
+  NSString *tag = tags[(NSUInteger)i];
+  NSString *previous = [[NSUserDefaults standardUserDefaults] stringForKey:@"NMUiLanguagePref"] ?: @"";
+  [[NSUserDefaults standardUserDefaults] setObject:tag forKey:@"NMUiLanguagePref"];
+  [[NSUserDefaults standardUserDefaults] synchronize];
+  if ([tag isEqualToString:previous]) return;   // 没有变化：不打扰
+
+  NSAlert *alert = [[NSAlert alloc] init];
+  alert.messageText = UiText(@"切换语言需要重新打开应用", @"Restart required to change the language");
+  alert.informativeText = UiText(@"界面文案在启动时加载。现在重启吗？", @"Interface text is loaded at launch. Restart now?");
+  [alert addButtonWithTitle:UiText(@"立即重启", @"Restart Now")];
+  [alert addButtonWithTitle:UiText(@"稍后", @"Later")];
+  if ([alert runModal] != NSAlertFirstButtonReturn) return;
+
+  // 先起一个等待进程：本进程退出后重新打开 app 包，避免单实例锁把新实例顶掉。
+  NSString *bundlePath = NSBundle.mainBundle.bundlePath;
+  NSString *command = [NSString stringWithFormat:
+      @"while kill -0 %d 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"%@\"",
+      (int)getpid(), bundlePath];
+  @try {
+    [NSTask launchedTaskWithLaunchPath:@"/bin/sh" arguments:@[@"-c", command]];
+  } @catch (NSException *e) {
+    return;   // 启动失败就保持运行，用户可手动重开
   }
+  [NSApp terminate:nil];
 }
 
 @end

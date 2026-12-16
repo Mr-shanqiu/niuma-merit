@@ -72,6 +72,9 @@ static void NMUiWindow(NSWindow *window) {
   window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
   window.backgroundColor = NMUiCanvas(); window.titlebarAppearsTransparent = YES;
   window.hasShadow = YES; NMUiView(window.contentView);
+  // 只保留左上角「关闭」键；最小化/缩放对本应用没有意义，去掉更干净。
+  [window standardWindowButton:NSWindowMiniaturizeButton].hidden = YES;
+  [window standardWindowButton:NSWindowZoomButton].hidden = YES;
 }
 
 @interface NMUiAlert : NSAlert
