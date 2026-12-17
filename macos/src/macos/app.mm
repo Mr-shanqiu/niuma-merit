@@ -4747,7 +4747,7 @@ static NSString *NMCultivationTitle(int level) {
   NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"?";
   version = [NSString stringWithFormat:@"%@ (%@)", version, @NIUMA_BUILD_MARK];
   // FB3：按 UI 语言分流。zh-Hans（大陆）保留原内容（抖音、群码、ICP 等）；
-  // zh-Hant / ja / en（海外）去掉抖音/群码/ICP，改为官网、Paddle 购买说明、
+  // zh-Hant / ja / en（海外）去掉抖音/群码/ICP，改为官网、免费说明、
   // 支持邮箱、开源仓库、X（Twitter）账号。不放版本历史。
   const BOOL mainland = (NMCurrentUiLanguage() == NMUiLanguageSimplifiedChinese);
 
@@ -4787,8 +4787,7 @@ static NSString *NMCultivationTitle(int level) {
          @"Mac 权限与计数帮助\n\n"
          @"官方网站：\n"
          @"https://gongde.zqscreen.cn/\n\n"
-         @"购买与授权：\n"
-         @"本软件通过 Paddle 提供购买与授权（Paddle 为我们的授权与收款服务商）。\n\n"
+         @"本软件完全免费，欢迎关注 X：@Shanqiuwong 获取更新与形象包。\n\n"
          @"支持邮箱：\n"
          @"f104783@outlook.com\n\n"
          @"开源仓库：\n"
@@ -4804,7 +4803,7 @@ static NSString *NMCultivationTitle(int level) {
          @"Official website:\n"
          @"https://gongde.zqscreen.cn/\n\n"
          @"Purchase & licensing:\n"
-         @"This app is sold and licensed through Paddle (our payment and licensing provider).\n\n"
+         @"This app is completely free. Follow @Shanqiuwong for updates and appearance packs.\n\n"
          @"Support email:\n"
          @"f104783@outlook.com\n\n"
          @"Open-source repository:\n"
