@@ -4522,8 +4522,8 @@ void ShowAboutDialog(HWND owner) {
                    L"If input is not being counted, contact the developer or scan the Douyin code below to join the fan group for help.");
   } else {
     text += L"\n\n";
-    text += UiText(L"购买与授权：\n本软件通过 Paddle 提供购买与授权（Paddle 为授权与收款服务商）。\n\n开源仓库：\nhttps://github.com/shanqiuwong/niuma-merit\n\n更多帮助请见官网：\nhttps://gongde.zqscreen.cn/",
-                   L"Purchase & licence:\nThis app is sold and licensed via Paddle (our licensing and payment provider).\n\nOpen-source:\nhttps://github.com/shanqiuwong/niuma-merit\n\nMore help on the website:\nhttps://gongde.zqscreen.cn/");
+    text += UiText(L"本软件完全免费，欢迎关注 X：@Shanqiuwong 获取更新与形象包。\n\n开源仓库：\nhttps://github.com/shanqiuwong/niuma-merit\n\n更多帮助请见官网：\nhttps://gongde.zqscreen.cn/",
+                   L"This app is completely free. Follow @Shanqiuwong for updates and appearance packs.\n\nOpen-source:\nhttps://github.com/shanqiuwong/niuma-merit\n\nMore help on the website:\nhttps://gongde.zqscreen.cn/");
   }
   AboutDialogState state;
   state.text = text;
