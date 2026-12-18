@@ -6258,6 +6258,7 @@ void PrepareClientClose(HWND window) {
   RefreshOffwork(true, true);
   gOffwork.suspended = true;
   KillTimer(window, kOffworkTimer); gOffwork.timerRunning = false;
+  KillTimer(window, kProgressTimer); gState.progressTimerRunning = false;
   KillTimer(window, kDayTimer); KillTimer(window, kReminderTimer);
   KillTimer(window, kAnimationTimer); gState.timerRunning = false; gState.striking = false;
   if (gReminderWindow) DestroyWindow(gReminderWindow);
