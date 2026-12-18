@@ -125,6 +125,7 @@ constexpr ULONG_PTR kPackFileCopyData = 0x4E4D4750;
 constexpr UINT_PTR kAnimationTimer = 1;
 constexpr UINT_PTR kDayTimer = 2;
 constexpr UINT_PTR kOffworkTimer = 3;
+constexpr UINT_PTR kProgressTimer = 10;   // 20fps 金额刷新（仅上班进度激活时）
 constexpr UINT_PTR kReminderTimer = 4;
 constexpr UINT_PTR kReminderDismissTimer = 5;
 constexpr UINT_PTR kAcceptanceExitTimer = 6;
@@ -281,6 +282,7 @@ struct AppState {
   int strikeDurationMs = kDefaultStrikeMs;
   bool dirty = false;
   bool timerRunning = false;
+    bool progressTimerRunning = false;
   niuma::reminder::ActivitySampler reminderActivity;
   niuma::reminder::WallClockGuard reminderClockGuard;
   bool reminderStorageFault = false;
@@ -1690,6 +1692,7 @@ void PumpMetrics() {
 // ---- F2 上班鼓励器：设置装配 / 每秒求值 / 底栏文本 ----
 
 bool RefreshEncourager(bool force);  // 定义在下方；LoadEncouragerState 会调用。
+void SyncProgressTimer();
 
 const char* UiLanguageTag() { return niuma::ui::CurrentLanguageTag(); }
 
@@ -1745,6 +1748,8 @@ bool RefreshEncourager(bool force) {
   SYSTEMTIME now{};
   GetLocalTime(&now);
   const int secondOfDay = now.wHour * 3600 + now.wMinute * 60 + now.wSecond;
+  const double preciseSecondOfDay = static_cast<double>(secondOfDay) +
+      static_cast<double>(now.wMilliseconds) / 1000.0;
   const auto status = niuma::encourager::Evaluate(
       gState.encouragerDailyWageMinor, gState.encouragerEnabled, EncouragerWindow(),
       secondOfDay);
@@ -1756,9 +1761,14 @@ bool RefreshEncourager(bool force) {
   std::uint64_t wageTick = gState.encouragerDailyWageMinor * kTickUnitsPerYuan;
   for (int e = 0; e < exponent; ++e) wageTick /= 10;
   std::uint64_t earnedTick = 0;
-  if (status.total_seconds > 0)
-    earnedTick = wageTick * static_cast<std::uint64_t>(status.elapsed_seconds) /
-                 static_cast<std::uint64_t>(status.total_seconds);
+  if (status.total_seconds > 0) {
+    // 毫秒级墙钟累计：让金额每帧都有变化（Windows 端连续滚动的基础）。
+    const auto window = EncouragerWindow();
+    const double elapsed = std::clamp(preciseSecondOfDay - static_cast<double>(window.StartSecond()),
+                                      0.0, static_cast<double>(status.total_seconds));
+    earnedTick = static_cast<std::uint64_t>(static_cast<double>(wageTick) * elapsed /
+                                            static_cast<double>(status.total_seconds));
+  }
   const int dec = niuma::encourager::DisplayDecimalsForCode(code);  // D28
   std::uint64_t p10 = 1; for (int i = 0; i < dec; ++i) p10 *= 10ULL;
   const std::uint64_t scaled = (earnedTick * p10 + kTickUnitsPerYuan / 2) / kTickUnitsPerYuan;
@@ -1785,6 +1795,7 @@ bool RefreshEncourager(bool force) {
   const bool changed = force || wasActive != active || amount != gState.encouragerAmount ||
       progress != gState.encouragerProgress || label != gState.encouragerLabel;
   gState.encouragerActive = active;
+  SyncProgressTimer();
   gState.encouragerAmount = amount;
   gState.encouragerLabel = label;
   gState.encouragerProgress = progress;
@@ -2957,6 +2968,18 @@ void EnsureAnimationTimer() {
     const UINT frameInterval = gDisplay.display && gDisplay.display->layered() ? 33u : 16u;
     SetTimer(gState.window, kAnimationTimer, frameInterval, nullptr);
     gState.timerRunning = true;
+  }
+}
+
+// 20fps 金额刷新：只在「上班进度」激活且窗口可见时运行；文本层重绘，复用场景缓存。
+void SyncProgressTimer() {
+  const bool run = gState.encouragerActive && !gVisibility.hidden() && gState.window != nullptr;
+  if (run && !gState.progressTimerRunning) {
+    SetTimer(gState.window, kProgressTimer, 50, nullptr);
+    gState.progressTimerRunning = true;
+  } else if (!run && gState.progressTimerRunning) {
+    KillTimer(gState.window, kProgressTimer);
+    gState.progressTimerRunning = false;
   }
 }
 
@@ -6071,9 +6094,10 @@ void ShowContextMenu(HWND window, POINT screenPoint) {
   append(kMenuAppearance, UiText(L"更换形象", L"Change Appearance"), L"");
   append(kMenuCalendar, UiText(L"功德日历…", L"Merit Calendar…"), L"");
   append(kMenuMedals, UiText(L"修行等级…", L"Cultivation Level…"), L"");
-  append(kMenuEncourager, UiText(L"上班鼓励器…", L"Work Encourager…"), L"", gState.encouragerActive);
+  // FB13/D23：与 Mac 一致，倒计时与鼓励器合并为单一「上班进度…」。
+  append(kMenuEncourager, UiText(L"上班进度…", L"Work Progress…"), L"",
+      gState.encouragerActive || gOffwork.enabled);
   append(kMenuAppearanceScale, UiText(L"形象大小…", L"Appearance Size…"), L"");
-  append(kMenuOffwork, UiText(L"下班倒计时…", L"Off-work Countdown…"), L"", gOffwork.enabled);
   if (IsRuntimeCandidate()) {
     append(kMenuLaunchAtLogin, UiText(L"测试数据 · 自动启动已禁用", L"Test data · Startup disabled"), L"", false, true);
     EnableMenuItem(menu, kMenuLaunchAtLogin, MF_BYCOMMAND | MF_GRAYED);
@@ -6453,6 +6477,13 @@ LRESULT CALLBACK WindowProcedure(
         if (wasConsumed && !isConsumed) PersistReminderUnlockIfNeeded(wasConsumed);
         if (trigger != niuma::reminder::ActivitySampler::Trigger::None)
           PresentReminderForTrigger(trigger);
+        return 0;
+      }
+      if (wParam == kProgressTimer) {
+        if (gVisibility.hidden()) {
+          KillTimer(window, kProgressTimer); gState.progressTimerRunning = false; return 0;
+        }
+        if (RefreshEncourager(false)) RenderLayeredWindow(GetTickCount64());
         return 0;
       }
       if (wParam == kOffworkTimer) {

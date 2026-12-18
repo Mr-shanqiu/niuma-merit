@@ -21,12 +21,13 @@ struct TextKey {
     int fontStyle = 0;
     // F2 底栏进度（0..1）；量化为千分之一以稳定缓存键。
     float progress = 0;
+    bool merged = false;   // 倒计时与鼓励器共用一块底片
     bool operator==(const TextKey& other) const {
         return first == other.first && second == other.second && family == other.family &&
             scale == other.scale && firstSize == other.firstSize && secondSize == other.secondSize &&
             outlineWidth == other.outlineWidth && firstColor == other.firstColor &&
             secondColor == other.secondColor && outlineColor == other.outlineColor &&
-            fontStyle == other.fontStyle && progress == other.progress;
+            fontStyle == other.fontStyle && progress == other.progress && merged == other.merged;
     }
 };
 bool ValidSize(float value) { return std::isfinite(value) && value > 0 && value <= 128; }
@@ -83,10 +84,12 @@ TextKey KeyFor(WidgetTextSlot slot, const WidgetTextInput& input) {
             key.firstColor = s.labelColor;
             key.secondColor = s.durationColor;
             key.progress = std::round(input.encouragerProgress * 1000.0f) / 1000.0f;
+            key.merged = input.countdownVisible;
         } else {
             key.first = input.countdownLabel; key.second = input.countdownDuration;
             key.firstSize = s.labelFont; key.secondSize = s.durationFont;
             key.firstColor = s.labelColor; key.secondColor = s.durationColor;
+            key.merged = input.encouragerVisible;
         }
     }
     return key;
@@ -214,7 +217,9 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
     }
     if (slot == WidgetTextSlot::Encourager) {
         // 底栏设计坐标：offwork 段（256..330）之后为鼓励器段（336..508）。
-        if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 338, 224, 98), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
+        const Gdiplus::RectF panel = key.merged ? Gdiplus::RectF(8, 250, 224, 186)
+                                                : Gdiplus::RectF(8, 338, 224, 98);
+        if (!FillRoundedPanel(graphics, panel, 14, Gdiplus::Color(48, 28, 28, 34))) return false;
         if (!DrawWidget(graphics, key, key.first, {12, 340, 216, 26},
                 key.firstSize, key.firstColor, glyphs, true)) return false;
         if (!DrawWidget(graphics, key, key.second, {12, 366, 216, 42},
@@ -230,7 +235,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
         }
         return true;
     }
-    if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
+    if (!key.merged && !FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
     if (!DrawWidget(graphics, key, key.first, {12, 258, 216, 28}, key.firstSize, key.firstColor, glyphs, true)) return false;
     constexpr float cellWidth = 17;
     const float left = (240 - cellWidth * static_cast<float>(key.second.size())) / 2;
