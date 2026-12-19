@@ -218,7 +218,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
     if (slot == WidgetTextSlot::Encourager) {
         if (key.merged) {
             // 合并模式（与 Mac 一致）：120 高底片；进度条在顶、金额/时间居中。
-            if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 250, 224, 120), 12,
+            if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 250, 224, 110), 12,
                     Gdiplus::Color(165, 48, 48, 52))) return false;
             Gdiplus::SolidBrush track(Gdiplus::Color(90, 255, 255, 255));
             Gdiplus::SolidBrush fill(Gdiplus::Color(255, 242, 184, 84));
@@ -228,7 +228,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
                 const Gdiplus::RectF value(bar.X, bar.Y, bar.Width * key.progress, bar.Height);
                 if (graphics.FillRectangle(&fill, value) != Gdiplus::Ok) return false;
             }
-            if (!DrawWidget(graphics, key, key.second, {12, 268, 216, 40},
+            if (!DrawWidget(graphics, key, key.second, {12, 264, 216, 40},
                     26.0f, key.secondColor, glyphs, true)) return false;
             return true;
         }
@@ -252,7 +252,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
     if (key.merged) {
         // 合并模式：底片下半部「距下班 01:50:06」一行，居中。
         const std::wstring line = key.first + L" " + key.second;
-        if (!DrawWidget(graphics, key, line, {12, 316, 216, 26},
+        if (!DrawWidget(graphics, key, line, {12, 308, 216, 26},
                 18.0f, key.firstColor, glyphs, true)) return false;
         return true;
     }
@@ -286,8 +286,8 @@ struct WidgetTextCache::Impl {
         const float top = slot == WidgetTextSlot::Countdown ? (key.merged ? 250.0f : 256.0f) :
             slot == WidgetTextSlot::Encourager ? (key.merged ? 250.0f : 336.0f) :
             slot == WidgetTextSlot::PlusOne ? -2 : 0;
-        const float bottom = slot == WidgetTextSlot::Countdown ? (key.merged ? 370.0f : 330.0f) :
-            slot == WidgetTextSlot::Encourager ? (key.merged ? 370.0f : 508.0f) :
+        const float bottom = slot == WidgetTextSlot::Countdown ? (key.merged ? 360.0f : 330.0f) :
+            slot == WidgetTextSlot::Encourager ? (key.merged ? 360.0f : 508.0f) :
             slot == WidgetTextSlot::PlusOne ? 32 : 42;
         const double width = std::ceil(240.0 * key.scale);
         const double physicalTop = std::floor(static_cast<double>(top) * key.scale);
