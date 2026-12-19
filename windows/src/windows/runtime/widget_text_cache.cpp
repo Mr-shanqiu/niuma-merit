@@ -231,7 +231,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
                 if (graphics.FillRectangle(&fill, value) != Gdiplus::Ok) return false;
             }
             if (!DrawWidget(graphics, key, key.second, {12, 276, 216, 52},
-                    34.0f, key.secondColor, glyphs, true)) return false;
+                    26.0f, key.secondColor, glyphs, true)) return false;
             return true;
         }
         if (!DrawWidget(graphics, key, key.first, {12, 340, 216, 26},
