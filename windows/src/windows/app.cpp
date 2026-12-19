@@ -4013,8 +4013,8 @@ void WriteLanguagePreference(const wchar_t* tag) {
 }
 
 const wchar_t* AboutDouyinCaption() {
-  return UiText(L"用抖音扫一扫，加入牛马电子功德共创群＆AI学习。\n群号：117093216342\n免费领取权益包，交流形象创意。\n开发者抖音号：1872941388",
-                L"Scan with Douyin to join the NiuMa Merit & AI learning group.\nGroup: 117093216342\nClaim free benefit packs and share appearance ideas.\nDeveloper Douyin ID: 1872941388");
+  return UiText(L"抖音扫码进粉丝群，免费领取限定形象，交流形象创意。\n本项目已开源群内可以领取创作指南，创建并上架你的专属形象包。\n抖音号：1872941388",
+                L"Scan the Douyin QR to join the fan group, claim limited appearances for free, and share appearance ideas.\nThis project is open source; in the group you can get the creation guide and create and publish your own appearance pack. Douyin ID: 1872941388");
 }
 
 struct AboutDialogState {
@@ -4536,8 +4536,8 @@ void ShowAboutDialog(HWND owner) {
   const bool mainland = niuma::ui::CurrentLanguage() == niuma::ui::Language::SimplifiedChinese;
   std::wstring text = UiText(L"牛马电子功德 v", L"NiuMa Merit v") + version;
   text += L"\n\n";
-  text += UiText(L"只统计按键和鼠标点击次数，滚动按距离折算；不读取输入内容或鼠标位置。\n本软件不包含网络请求、遥测或自动更新。\n\n官方网站：\n",
-                 L"Counts key presses and mouse clicks; scrolling is estimated by distance. Does not read typed content or mouse position.\nNo network requests, telemetry, or automatic updates.\n\nOfficial website:\n");
+  text += UiText(L"只统计按键和鼠标点击次数，不读取输入内容或鼠标位置，本项目不含联网组件，不对外发送任何信息，项目已经开源所有源代码已经公开\n\n官方网站：\n",
+                 L"Counts key presses and mouse clicks only; it does not read typed content or mouse position. This project contains no network components, sends no information externally, and all source code is open.\n\nOfficial website:\n");
   text += L"https://gongde.zqscreen.cn/";
   if (mainland) {
     text += L"\n\n";
