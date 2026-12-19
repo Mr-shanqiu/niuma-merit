@@ -202,15 +202,6 @@ bool DrawWidget(Gdiplus::Graphics& graphics, const TextKey& key, const std::wstr
     }
     return graphics.FillPath(&fill, path) == Gdiplus::Ok;
 }
-float MeasureTextWidth(Gdiplus::Graphics& graphics, const TextKey& key,
-                       const std::wstring& text, float size) {
-    Gdiplus::Font font(key.family.c_str(), size, key.fontStyle, Gdiplus::UnitPixel);
-    Gdiplus::RectF layout(0, 0, 1024, 64), bounds;
-    if (font.GetLastStatus() != Gdiplus::Ok) return 216.0f;
-    graphics.MeasureString(text.c_str(), -1, &font, layout, &bounds);
-    return bounds.Width > 0 ? bounds.Width : 216.0f;
-}
-
 bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, WidgetGlyphContext& glyphs) {
     if (slot == WidgetTextSlot::Merit)
         return DrawWidget(graphics, key, key.first, {0, 0, 240, 40}, key.firstSize, key.firstColor, glyphs, false);
@@ -226,8 +217,8 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
     }
     if (slot == WidgetTextSlot::Encourager) {
         if (key.merged) {
-            // 合并模式（与 Mac 一致）：140 高深色底片；进度条在顶、大金额左对齐。
-            if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 250, 224, 140), 12,
+            // 合并模式（与 Mac 一致）：120 高底片；进度条在顶、金额/时间居中。
+            if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 250, 224, 120), 12,
                     Gdiplus::Color(165, 48, 48, 52))) return false;
             Gdiplus::SolidBrush track(Gdiplus::Color(90, 255, 255, 255));
             Gdiplus::SolidBrush fill(Gdiplus::Color(255, 242, 184, 84));
@@ -237,8 +228,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
                 const Gdiplus::RectF value(bar.X, bar.Y, bar.Width * key.progress, bar.Height);
                 if (graphics.FillRectangle(&fill, value) != Gdiplus::Ok) return false;
             }
-            const float w = MeasureTextWidth(graphics, key, key.second, 26.0f);
-            if (!DrawWidget(graphics, key, key.second, {12, 270, w + 6.0f, 44},
+            if (!DrawWidget(graphics, key, key.second, {12, 268, 216, 40},
                     26.0f, key.secondColor, glyphs, true)) return false;
             return true;
         }
@@ -260,11 +250,10 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
         return true;
     }
     if (key.merged) {
-        // 合并模式：底片下半部「距下班 01:50:06」一行，左对齐。
+        // 合并模式：底片下半部「距下班 01:50:06」一行，居中。
         const std::wstring line = key.first + L" " + key.second;
-        const float w = MeasureTextWidth(graphics, key, line, 17.0f);
-        if (!DrawWidget(graphics, key, line, {12, 330, w + 6.0f, 26},
-                17.0f, key.firstColor, glyphs, true)) return false;
+        if (!DrawWidget(graphics, key, line, {12, 316, 216, 26},
+                18.0f, key.firstColor, glyphs, true)) return false;
         return true;
     }
     if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
@@ -297,8 +286,8 @@ struct WidgetTextCache::Impl {
         const float top = slot == WidgetTextSlot::Countdown ? (key.merged ? 250.0f : 256.0f) :
             slot == WidgetTextSlot::Encourager ? (key.merged ? 250.0f : 336.0f) :
             slot == WidgetTextSlot::PlusOne ? -2 : 0;
-        const float bottom = slot == WidgetTextSlot::Countdown ? (key.merged ? 390.0f : 330.0f) :
-            slot == WidgetTextSlot::Encourager ? (key.merged ? 390.0f : 508.0f) :
+        const float bottom = slot == WidgetTextSlot::Countdown ? (key.merged ? 370.0f : 330.0f) :
+            slot == WidgetTextSlot::Encourager ? (key.merged ? 370.0f : 508.0f) :
             slot == WidgetTextSlot::PlusOne ? 32 : 42;
         const double width = std::ceil(240.0 * key.scale);
         const double physicalTop = std::floor(static_cast<double>(top) * key.scale);
