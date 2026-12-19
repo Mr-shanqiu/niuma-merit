@@ -4755,33 +4755,28 @@ static NSString *NMCultivationTitle(int level) {
   if (mainland) {
     aboutText = [NSString stringWithFormat:UiText(
         @"版本 %@\n\n"
-         @"只统计按键和鼠标点击次数，滚动按距离折算；不读取输入内容或鼠标位置。全屏隐身仅判断窗口是否覆盖屏幕，不保存应用或窗口信息。\n"
-         @"本软件不包含网络请求、遥测或自动更新。\n\n"
+         @"只统计按键和鼠标点击次数，不读取输入内容或鼠标位置，本项目不含联网组件，不对外发送任何信息，项目已经开源所有源代码已经公开\n\n"
          @"在其他应用中计数，需要允许本应用使用“输入监控”。\n"
          @"如仍未正常计数，可联系开发者或扫码进粉丝群寻求帮助。\n"
          @"Mac 权限与计数帮助\n\n"
          @"官方网站：\n"
          @"https://gongde.zqscreen.cn/\n\n"
-         @"扫码进粉丝群，免费领取权益包。\n"
-         @"和我一起学习 AI，创建并上架你的专属形象包。\n"
+         @"抖音扫码进粉丝群，免费领取限定形象，交流形象创意。\n"
+         @"本项目已开源群内可以领取创作指南，创建并上架你的专属形象包。\n"
          @"抖音号：1872941388",
         @"Version %@\n\n"
-         @"Counts keyboard presses, mouse button presses, and scroll gestures. It does not read "
-         @"typed content or mouse positions. Fullscreen hiding checks window coverage without saving app or window information.\n"
-         @"The app contains no network requests, telemetry, or automatic updates.\n\n"
+         @"Counts key presses and mouse clicks only; it does not read typed content or mouse positions. This project contains no network components, sends no information externally, and all source code is open.\n\n"
          @"Counting in other apps requires Input Monitoring permission.\n"
          @"If input is still not being counted, contact the developer or scan the Douyin code to join the fan group for help.\n"
          @"Mac permissions and counting help\n\n"
          @"Official website:\n"
          @"https://gongde.zqscreen.cn/\n\n"
-         @"Scan with Douyin to join the fan group and claim free benefit packs.\n"
-         @"Learn AI with me, and create and publish your own appearance packs.\n"
-         @"Douyin ID: 1872941388"), version];
+         @"Scan the Douyin QR to join the fan group, claim limited appearances for free, and share appearance ideas.\n"
+         @"This project is open source; in the group you can get the creation guide and create and publish your own appearance pack. Douyin ID: 1872941388"), version];
   } else {
     aboutText = [NSString stringWithFormat:UiText(
         @"版本 %@\n\n"
-         @"只统计按键和鼠标点击次数，滚动按距离折算；不读取输入内容或鼠标位置。全屏隐身仅判断窗口是否覆盖屏幕，不保存应用或窗口信息。\n"
-         @"本软件不包含网络请求、遥测或自动更新。\n\n"
+         @"只统计按键和鼠标点击次数，不读取输入内容或鼠标位置，本项目不含联网组件，不对外发送任何信息，项目已经开源所有源代码已经公开\n\n"
          @"在其他应用中计数，需要允许本应用使用“输入监控”。\n"
          @"如仍未正常计数，可联系支持邮箱寻求帮助。\n"
          @"Mac 权限与计数帮助\n\n"
@@ -4794,9 +4789,7 @@ static NSString *NMCultivationTitle(int level) {
          @"https://github.com/shanqiuwong/niuma-merit\n\n"
          @"X：@Shanqiuwong",
         @"Version %@\n\n"
-         @"Counts keyboard presses, mouse button presses, and scroll gestures. It does not read "
-         @"typed content or mouse positions. Fullscreen hiding checks window coverage without saving app or window information.\n"
-         @"The app contains no network requests, telemetry, or automatic updates.\n\n"
+         @"Counts key presses and mouse clicks only; it does not read typed content or mouse positions. This project contains no network components, sends no information externally, and all source code is open.\n\n"
          @"Counting in other apps requires Input Monitoring permission.\n"
          @"If input is still not being counted, contact our support email for help.\n"
          @"Mac permissions and counting help\n\n"
@@ -4915,7 +4908,7 @@ static NSString *NMCultivationTitle(int level) {
   const CGFloat winW = contentWidth + 44.0;
   const CGFloat maxBodyH = MAX(240.0, NSHeight(visibleFrame) - 300.0);
   const CGFloat bodyH = MIN(contentHeight, maxBodyH);
-  const CGFloat winH = bodyH + 150.0;
+  const CGFloat winH = bodyH + 210.0;
   NSWindow *about = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, winW, winH)
       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
       backing:NSBackingStoreBuffered defer:NO];
