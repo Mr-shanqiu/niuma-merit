@@ -269,6 +269,7 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
                 {left + cellWidth * static_cast<float>(i), 286, cellWidth, 42}, key.secondSize, key.secondColor, glyphs, true))
             return false;
     return true;
+}
 } // namespace
 
 struct WidgetTextCache::Impl {
