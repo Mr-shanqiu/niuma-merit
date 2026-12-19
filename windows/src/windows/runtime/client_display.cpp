@@ -119,7 +119,7 @@ bool ClientDisplay::DrawLatest(const ClientDisplayState& state,std::uint64_t now
   const float plusY=frame ? frame->plusOneRect.y/state.text.pixelScale : 46.f;
   // Preserve existing order: artwork, +1, merit, clock band, then the F2 band.
   for(auto slot : {graphics::WidgetTextSlot::PlusOne,graphics::WidgetTextSlot::Merit,
-                  graphics::WidgetTextSlot::Countdown,graphics::WidgetTextSlot::Encourager})
+                  graphics::WidgetTextSlot::Encourager,graphics::WidgetTextSlot::Countdown})
     if (text_.Visible(slot)) {
       const auto* image=text_.Get(slot);
       if (!image) { error_="Visible text has no prepared image"; return false; }

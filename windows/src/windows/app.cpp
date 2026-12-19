@@ -587,8 +587,8 @@ struct OffworkState {
 OffworkState gOffwork;
 
 int MainWindowDipHeight() {
-  return kWindowDipHeight + (gOffwork.enabled ? kOffworkDipHeight : 0) +
-      (gState.encouragerActive ? kEncouragerDipHeight : 0);
+  // FB13/D23：与 Mac 一致，倒计时与鼓励器共用单一 84pt 进度区域。
+  return kWindowDipHeight + ((gOffwork.enabled || gState.encouragerActive) ? kEncouragerDipHeight : 0);
 }
 
 int ScaleDip(int dip, UINT dpi);  // 定义在下方（DPI 换算）。
