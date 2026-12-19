@@ -216,10 +216,24 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
             &format, &brush) == Gdiplus::Ok;
     }
     if (slot == WidgetTextSlot::Encourager) {
-        // 底栏设计坐标：offwork 段（256..330）之后为鼓励器段（336..508）。
+        // FB13/D23：与 Mac 一致——浅色毛玻璃底片；进度条在顶、大金额在中、
+        // 「距下班」在底；不再画「今日已赚」标签行。
         const Gdiplus::RectF panel = key.merged ? Gdiplus::RectF(8, 250, 224, 186)
                                                 : Gdiplus::RectF(8, 338, 224, 98);
-        if (!FillRoundedPanel(graphics, panel, 14, Gdiplus::Color(48, 28, 28, 34))) return false;
+        if (!FillRoundedPanel(graphics, panel, 14, Gdiplus::Color(150, 240, 240, 240))) return false;
+        if (key.merged) {
+            Gdiplus::SolidBrush track(Gdiplus::Color(90, 255, 255, 255));
+            const Gdiplus::RectF bar(18, 260, 204, 8);
+            if (graphics.FillRectangle(&track, bar) != Gdiplus::Ok) return false;
+            if (key.progress > 0) {
+                Gdiplus::SolidBrush fill(Gdiplus::Color(255, 242, 184, 84));
+                const Gdiplus::RectF value(bar.X, bar.Y, bar.Width * key.progress, bar.Height);
+                if (graphics.FillRectangle(&fill, value) != Gdiplus::Ok) return false;
+            }
+            if (!DrawWidget(graphics, key, key.second, {12, 276, 216, 52},
+                    34.0f, key.secondColor, glyphs, true)) return false;
+            return true;
+        }
         if (!DrawWidget(graphics, key, key.first, {12, 340, 216, 26},
                 key.firstSize, key.firstColor, glyphs, true)) return false;
         if (!DrawWidget(graphics, key, key.second, {12, 366, 216, 42},
@@ -236,12 +250,23 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
         return true;
     }
     if (!key.merged && !FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
-    if (!DrawWidget(graphics, key, key.first, {12, 258, 216, 28}, key.firstSize, key.firstColor, glyphs, true)) return false;
-    constexpr float cellWidth = 17;
+    if (!key.merged) {
+        if (!DrawWidget(graphics, key, key.first, {12, 258, 216, 28}, key.firstSize, key.firstColor, glyphs, true)) return false;
+        constexpr float cellWidth = 17;
+        const float left = (240 - cellWidth * static_cast<float>(key.second.size())) / 2;
+        for (std::size_t i = 0; i < key.second.size(); ++i)
+            if (!DrawWidget(graphics, key, std::wstring(1, key.second[i]),
+                    {left + cellWidth * static_cast<float>(i), 286, cellWidth, 42}, key.secondSize, key.secondColor, glyphs, true))
+                return false;
+        return true;
+    }
+    // 合并模式：底片下半部显示「距下班」+ 时间。
+    if (!DrawWidget(graphics, key, key.first, {12, 336, 216, 24}, 18.0f, key.firstColor, glyphs, true)) return false;
+    constexpr float cellWidth = 15;
     const float left = (240 - cellWidth * static_cast<float>(key.second.size())) / 2;
     for (std::size_t i = 0; i < key.second.size(); ++i)
         if (!DrawWidget(graphics, key, std::wstring(1, key.second[i]),
-                {left + cellWidth * static_cast<float>(i), 286, cellWidth, 42}, key.secondSize, key.secondColor, glyphs, true))
+                {left + cellWidth * static_cast<float>(i), 360, cellWidth, 36}, 22.0f, key.secondColor, glyphs, true))
             return false;
     return true;
 }
