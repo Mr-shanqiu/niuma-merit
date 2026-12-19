@@ -146,7 +146,7 @@ constexpr int kDesignHeight = 250;
 constexpr int kWindowDipWidth = 120;
 constexpr int kWindowDipHeight = 125;
 constexpr int kOffworkDipHeight = 44;
-constexpr int kEncouragerDipHeight = 84;
+constexpr int kEncouragerDipHeight = 70;   // 与 Mac 视觉比例对齐（面板 140 设计像素）
 // F1：形象大小（整体等比 60%–180%，默认 100%）。
 constexpr double kMinAppearanceScale = 0.6;
 constexpr double kMaxAppearanceScale = 1.8;
