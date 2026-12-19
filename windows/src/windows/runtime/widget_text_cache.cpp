@@ -252,8 +252,8 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
     if (key.merged) {
         // 合并模式：底片下半部「距下班 01:50:06」一行，居中。
         const std::wstring line = key.first + L" " + key.second;
-        if (!DrawWidget(graphics, key, line, {12, 308, 216, 26},
-                18.0f, key.firstColor, glyphs, true)) return false;
+        if (!DrawWidget(graphics, key, line, {12, 318, 216, 28},
+                20.0f, key.firstColor, glyphs, true)) return false;
         return true;
     }
     if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
