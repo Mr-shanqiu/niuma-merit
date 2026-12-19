@@ -250,14 +250,9 @@ bool Draw(Gdiplus::Graphics& graphics, WidgetTextSlot slot, const TextKey& key, 
         return true;
     }
     if (key.merged) {
-        // 合并模式：底片下半部「距下班」+ 时间，左对齐。
-        if (!DrawWidget(graphics, key, key.first, {12, 326, 216, 24}, 17.0f,
-                key.firstColor, glyphs, true)) return false;
-        constexpr float cellWidth = 14;
-        for (std::size_t i = 0; i < key.second.size(); ++i)
-            if (!DrawWidget(graphics, key, std::wstring(1, key.second[i]),
-                    {12 + cellWidth * static_cast<float>(i), 350, cellWidth, 32},
-                    20.0f, key.secondColor, glyphs, true)) return false;
+        // 合并模式：底片下半部「距下班 01:50:06」一行，左对齐。
+        if (!DrawWidget(graphics, key, key.first + L" " + key.second, {12, 348, 216, 28},
+                18.0f, key.firstColor, glyphs, true)) return false;
         return true;
     }
     if (!FillRoundedPanel(graphics, Gdiplus::RectF(8, 257, 224, 72), 14, Gdiplus::Color(48, 28, 28, 34))) return false;
