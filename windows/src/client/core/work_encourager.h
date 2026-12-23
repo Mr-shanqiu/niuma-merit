@@ -152,6 +152,65 @@ inline const char* SymbolForCode(const std::string& code) {
   return "";
 }
 
+inline std::string WageCurrency(bool manual, const std::string& choice,
+                                const std::string& language) {
+  return manual && !choice.empty() ? choice : CurrencyForLanguage(language).code;
+}
+
+inline bool ParseWageText(const std::wstring& text, int exponent, std::uint64_t* out) {
+  if (!out || exponent < 0 || exponent > 6) return false;
+  const auto first = text.find_first_not_of(L" \t\u00a0\u202f");
+  if (first == std::wstring::npos) return false;
+  const auto last = text.find_last_not_of(L" \t\u00a0\u202f");
+  const auto comma = text.rfind(L',', last);
+  const auto dot = text.rfind(L'.', last);
+  // The editor also displays grouped amounts such as 1,234 and 1,234.56.
+  const bool decimalComma = comma != std::wstring::npos &&
+      (dot == std::wstring::npos ? last - comma != 3 : comma > dot);
+  const wchar_t decimal = decimalComma ? L',' : L'.';
+  const wchar_t separator = decimalComma ? L'.' : L',';
+  wchar_t grouping = 0;
+  int digits = 0;
+  std::uint64_t whole = 0, frac = 0;
+  int fracDigits = 0;
+  bool seenDot = false, any = false, overflow = false;
+  for (auto i = first; i <= last; ++i) {
+    wchar_t c = text[i];
+    if (c == L'\u00a0' || c == L'\u202f') c = L' ';
+    if (c == separator || c == L' ') {
+      if (seenDot || !digits || digits > 3 || (grouping && (grouping != c || digits != 3)))
+        return false;
+      grouping = c;
+      digits = 0;
+      continue;
+    }
+    if (c == decimal) {
+      if (seenDot || (grouping && digits != 3)) return false;
+      seenDot = true;
+      continue;
+    }
+    if (c < L'0' || c > L'9') return false;
+    any = true;
+    if (!seenDot) {
+      ++digits;
+      if (whole > (UINT64_MAX - (c - L'0')) / 10) { overflow = true; continue; }
+      whole = whole * 10 + static_cast<std::uint64_t>(c - L'0');
+    } else if (fracDigits < exponent) {
+      frac = frac * 10 + static_cast<std::uint64_t>(c - L'0');
+      ++fracDigits;
+    } else if (c != L'0') {
+      return false;  // 超过该货币最小单位精度且非零。
+    }
+  }
+  if (!any || overflow || (grouping && digits != 3)) return false;
+  while (fracDigits < exponent) { frac *= 10; ++fracDigits; }
+  std::uint64_t scale = 1;
+  for (int i = 0; i < exponent; ++i) scale *= 10;
+  if (whole > (UINT64_MAX - frac) / scale) return false;
+  *out = whole * scale + frac;
+  return true;
+}
+
 // 最小单位整数 → 展示字符串。分组千位，按 exponent 插入小数点
 // （half-up 已由整数存储保证，展示层不再做浮点舍入）。
 inline std::string FormatAmountMinor(std::uint64_t amount_minor, int exponent,

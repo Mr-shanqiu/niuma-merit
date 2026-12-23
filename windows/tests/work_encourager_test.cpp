@@ -22,6 +22,19 @@ static int g_checks = 0;
   } while (0)
 
 int main() {
+  std::uint64_t wage = 0;
+  for (const auto* value : {L"200.00", L"200,00", L" 200 ", L"200,0"})
+    CHECK(ParseWageText(value, 2, &wage) && wage == 20000);
+  for (const auto* value : {L"1.234,56", L"1,234.56", L"1 234,56", L"1\u202f234,56"})
+    CHECK(ParseWageText(value, 2, &wage) && wage == 123456);
+  for (const auto* value : {L"1,2,3", L"12 34", L"1..2", L"1,00.10", L"-1", L"",
+                            L"18446744073709551616", L"1.001"})
+    CHECK(!ParseWageText(value, 2, &wage));
+  CHECK(ParseWageText(L"1,234", 0, &wage) && wage == 1234);
+  CHECK(!ParseWageText(L"200,50", 0, &wage));
+  CHECK(ParseWageText(L"200", ExponentForCode(WageCurrency(false,"JPY","zh-Hans")), &wage) && wage == 20000);
+  CHECK(ParseWageText(L"200.00", ExponentForCode(WageCurrency(false,"CNY","ja")), &wage) && wage == 200);
+  CHECK(WageCurrency(true,"JPY","zh-Hans") == "JPY");
   // --- 时段 & 每秒累计 ---
   Window w;  // 09:00-18:00 => 32400s
   CHECK(w.Valid());

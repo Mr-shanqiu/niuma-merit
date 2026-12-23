@@ -5654,39 +5654,6 @@ constexpr int kEncouragerEndHour = 5207;
 constexpr int kEncouragerEndMinuteValue = 5208;
 
 // 解析「元」文本为最小货币单位整数；拒绝负号、多小数点与超精度非零尾数。
-bool ParseWageText(const std::wstring& text, int exponent, std::uint64_t* out) {
-  if (!out || exponent < 0 || exponent > 6) return false;
-  std::uint64_t whole = 0, frac = 0;
-  int fracDigits = 0;
-  bool seenDot = false, any = false, overflow = false;
-  for (wchar_t c : text) {
-    if (c == L' ' || c == L',' || c == L'\t') continue;
-    if (c == L'.') {
-      if (seenDot) return false;
-      seenDot = true;
-      continue;
-    }
-    if (c < L'0' || c > L'9') return false;
-    any = true;
-    if (!seenDot) {
-      if (whole > (UINT64_MAX - 9) / 10) { overflow = true; continue; }
-      whole = whole * 10 + static_cast<std::uint64_t>(c - L'0');
-    } else if (fracDigits < exponent) {
-      frac = frac * 10 + static_cast<std::uint64_t>(c - L'0');
-      ++fracDigits;
-    } else if (c != L'0') {
-      return false;  // 超过该货币最小单位精度且非零。
-    }
-  }
-  if (!any || overflow) return false;
-  while (fracDigits < exponent) { frac *= 10; ++fracDigits; }
-  std::uint64_t scale = 1;
-  for (int i = 0; i < exponent; ++i) scale *= 10;
-  if (whole > (UINT64_MAX - frac) / scale) return false;
-  *out = whole * scale + frac;
-  return true;
-}
-
 struct EncouragerCurrencyChoice {
   const wchar_t* code;
   const wchar_t* title;
@@ -5738,22 +5705,22 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
       SetWindowLongPtrW(window, DWLP_USER, reinterpret_cast<LONG_PTR>(font));
 
       control(L"BUTTON", UiText(L"启用上班鼓励器", L"Enable work encourager"),
-          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 18, 380, 28, kEncouragerEnable);
+          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 14, 476, 28, kEncouragerEnable);
       control(L"STATIC", UiText(L"日薪（0 表示关闭）", L"Daily wage (0 disables)"),
-          0, 20, 56, 200, 24, -1);
+          0, 20, 54, 304, 26, -1);
       control(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP,
-          150, 52, 140, 26, kEncouragerWage);
+          336, 50, 160, 28, kEncouragerWage);
       control(L"BUTTON", UiText(L"手动指定货币", L"Override currency"),
-          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 92, 180, 24, kEncouragerOverride);
+          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 92, 304, 26, kEncouragerOverride);
       control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
-          210, 88, 170, 300, kEncouragerCurrencyCombo);  // 8 项货币，下拉高度相应加大
+          336, 88, 160, 300, kEncouragerCurrencyCombo);  // 8 项货币，下拉高度相应加大
       for (const auto& choice : kEncouragerCurrencies)
         SendDlgItemMessageW(window, kEncouragerCurrencyCombo, CB_ADDSTRING, 0,
                             reinterpret_cast<LPARAM>(choice.title));
 
       control(L"STATIC", UiText(L"上班时段（起 < 止，24 小时制）",
                                 L"Work window (start < end, 24-hour)"),
-          0, 20, 130, 380, 24, -1);
+          0, 20, 130, 476, 24, -1);
       control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
           20, 158, 74, 240, kEncouragerStartHour);
       control(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
@@ -5773,13 +5740,13 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
           L"the window and reaches the daily wage at the end. It pauses outside the window,\r\n"
           L"resets at midnight, and applies on weekends. Overnight windows are not supported.\r\n"
           L"Amounts stay local and are never logged, shared, or sent."),
-          0, 20, 212, 392, 92, -1);
+          0, 20, 200, 476, 112, -1);
       control(L"BUTTON", UiText(L"取消", L"Cancel"), WS_TABSTOP | BS_PUSHBUTTON,
-          214, 320, 86, 32, IDCANCEL);
+          278, 320, 104, 32, IDCANCEL);
       control(L"BUTTON", UiText(L"保存", L"Save"), WS_TABSTOP | BS_DEFPUSHBUTTON,
-          310, 320, 86, 32, IDOK);
+          392, 320, 104, 32, IDOK);
 
-      RECT rect = {0, 0, ScaleDip(416, dpi), ScaleDip(372, dpi)};
+      RECT rect = {0, 0, ScaleDip(516, dpi), ScaleDip(372, dpi)};
       AdjustWindowRectEx(&rect, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME,
           FALSE, WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT);
       MONITORINFO monitor = {sizeof(monitor)};
@@ -5835,15 +5802,18 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
             window, kEncouragerCurrencyCombo, CB_GETCURSEL, 0, 0));
         const bool overrideCurrency =
             IsDlgButtonChecked(window, kEncouragerOverride) == BST_CHECKED;
-        std::string code = EffectiveCurrencyCode();
-        if (overrideCurrency && selected >= 0 &&
-            selected < static_cast<int>(std::size(kEncouragerCurrencies)))
-          code = AsciiFromWide(kEncouragerCurrencies[selected].code);
+        const std::string choice = selected >= 0 &&
+            selected < static_cast<int>(std::size(kEncouragerCurrencies))
+            ? AsciiFromWide(kEncouragerCurrencies[selected].code) : gState.encouragerCurrency;
+        const std::string code = niuma::encourager::WageCurrency(
+            overrideCurrency, choice, UiLanguageTag());
         const int exponent = niuma::encourager::ExponentForCode(code);
         wchar_t wageBuffer[64] = {};
         GetDlgItemTextW(window, kEncouragerWage, wageBuffer, std::size(wageBuffer));
         std::uint64_t wageMinor = 0;
-        if (!ParseWageText(wageBuffer, exponent, &wageMinor)) {
+        if (GetWindowTextLengthW(GetDlgItem(window, kEncouragerWage)) >=
+                static_cast<int>(std::size(wageBuffer)) ||
+            !niuma::encourager::ParseWageText(wageBuffer, exponent, &wageMinor)) {
           niuma::ui::Message(window,
               UiText(L"日薪格式不正确，请输入例如 200.00 的金额。",
                      L"Enter the daily wage as a number, for example 200.00."),
