@@ -5515,6 +5515,25 @@ constexpr int kOffworkEnable = 5101;
 constexpr int kOffworkHour = 5102;
 constexpr int kOffworkMinute = 5103;
 
+void ApplyOffworkSettings(HWND window, int hour, int minute) {
+  RefreshOffwork(true, true);
+  gOffwork.hour = hour;
+  gOffwork.minute = minute;
+  gOffwork.enabled = IsDlgButtonChecked(window, kOffworkEnable) == BST_CHECKED;
+  gOffwork.settingsDirty = true;
+  gOffwork.baselineValid = false;
+  gOffwork.snapshot = {};
+  RefreshOffwork(false);
+  const bool saved = FlushOffwork();
+  const bool ticking = SyncOffworkTimer();
+  if (!saved || !ticking) niuma::ui::Message(window,
+      !saved ? UiText(L"本次设置已在内存生效，但未能写入本地文件；程序会稍后重试。",
+                      L"Settings are active in memory, but local saving failed. The app will retry.") :
+               UiText(L"无法启动逐秒刷新，请关闭并重新开启下班倒计时。",
+                      L"The refresh timer could not start. Turn the countdown off and on again."),
+      WindowTitle(), MB_OK | MB_ICONWARNING);
+}
+
 INT_PTR CALLBACK OffworkDialogProcedure(HWND window, UINT message, WPARAM wParam, LPARAM) {
   switch (message) {
     case WM_INITDIALOG: {
@@ -5589,23 +5608,8 @@ INT_PTR CALLBACK OffworkDialogProcedure(HWND window, UINT message, WPARAM wParam
         const int minute = static_cast<int>(SendDlgItemMessageW(window, kOffworkMinute, CB_GETCURSEL, 0, 0));
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return TRUE;
         // Pending controls never touch live settings until Save is pressed.
-        RefreshOffwork(true, true);
-        gOffwork.hour = hour;
-        gOffwork.minute = minute;
-        gOffwork.enabled = IsDlgButtonChecked(window, kOffworkEnable) == BST_CHECKED;
-        gOffwork.settingsDirty = true;
-        gOffwork.baselineValid = false;
-        gOffwork.snapshot = {};
-        RefreshOffwork(false);
-        const bool saved = FlushOffwork();
-        const bool ticking = SyncOffworkTimer();
+        ApplyOffworkSettings(window, hour, minute);
         ResizeOffworkWindow();
-        if (!saved || !ticking) niuma::ui::Message(window,
-            !saved ? UiText(L"本次设置已在内存生效，但未能写入本地文件；程序会稍后重试。",
-                            L"Settings are active in memory, but local saving failed. The app will retry.") :
-                     UiText(L"无法启动逐秒刷新，请关闭并重新开启下班倒计时。",
-                            L"The refresh timer could not start. Turn the countdown off and on again."),
-            WindowTitle(), MB_OK | MB_ICONWARNING);
         EndDialog(window, IDOK);
         return TRUE;
       }
@@ -5685,7 +5689,7 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
   switch (message) {
     case WM_INITDIALOG: {
       gState.encouragerDialog = window;
-      SetWindowTextW(window, UiText(L"上班鼓励器", L"Work Encourager"));
+      SetWindowTextW(window, UiText(L"上班进度…", L"Work Progress…"));
       const UINT dpi = gState.dpi ? gState.dpi : 96;
       const auto control = [window, dpi](const wchar_t* cls, const wchar_t* text,
           DWORD style, int x, int y, int width, int height, int id) {
@@ -5704,8 +5708,10 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
           GetStockObject(DEFAULT_GUI_FONT)));
       SetWindowLongPtrW(window, DWLP_USER, reinterpret_cast<LONG_PTR>(font));
 
-      control(L"BUTTON", UiText(L"启用上班鼓励器", L"Enable work encourager"),
-          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 14, 476, 28, kEncouragerEnable);
+      control(L"BUTTON", UiText(L"今日已赚", L"Earned today"),
+          BS_AUTOCHECKBOX | WS_TABSTOP, 20, 14, 180, 28, kEncouragerEnable);
+      control(L"BUTTON", UiText(L"下班倒计时", L"Off-work Countdown"),
+          BS_AUTOCHECKBOX | WS_TABSTOP, 208, 14, 288, 28, kOffworkEnable);
       control(L"STATIC", UiText(L"日薪（0 表示关闭）", L"Daily wage (0 disables)"),
           0, 20, 54, 304, 26, -1);
       control(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP,
@@ -5762,6 +5768,7 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
           width, height, SWP_NOZORDER);
 
       // 填充当前值（不提交）。
+      CheckDlgButton(window, kOffworkEnable, gOffwork.enabled ? BST_CHECKED : BST_UNCHECKED);
       CheckDlgButton(window, kEncouragerEnable,
                      gState.encouragerEnabled ? BST_CHECKED : BST_UNCHECKED);
       CheckDlgButton(window, kEncouragerOverride,
@@ -5864,6 +5871,11 @@ INT_PTR CALLBACK EncouragerDialogProcedure(HWND window, UINT message, WPARAM wPa
         gState.encouragerCurrencyOverride = overrideCurrency;
         gState.encouragerStartMinute = startTotal;
         gState.encouragerEndMinute = endTotal;
+        const bool countdown = IsDlgButtonChecked(window, kOffworkEnable) == BST_CHECKED;
+        if (countdown != gOffwork.enabled ||
+            (countdown && (endHour != gOffwork.hour || endMinute != gOffwork.minute))) {
+          ApplyOffworkSettings(window, endHour, endMinute);
+        }
         RefreshEncourager(true);
         ApplyEncouragerLayout();
         SaveState();
