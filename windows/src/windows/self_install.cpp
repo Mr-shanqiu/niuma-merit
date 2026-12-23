@@ -593,15 +593,17 @@ LaunchResult PrepareLaunch(HINSTANCE instance, const wchar_t* version) {
     }
     Require(!has(L"--autostart"), L"Startup entry points outside the installed directory. Run the downloaded file normally to install.");
     TASKDIALOGCONFIG config{}; config.cbSize = sizeof(config); config.hInstance = instance;
-    config.dwCommonButtons = TDCBF_CANCEL_BUTTON; config.pszWindowTitle = BrandName();
+    config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION; config.pszWindowTitle = BrandName();
     config.pszMainInstruction = Text(L"安装并启动牛马电子功德", L"Install and start NiuMa Merit");
     const auto content = std::wstring(Text(L"安装位置：\n", L"Install location:\n")) + l.directory +
         Text(L"\n\n已有功德记录和素材不会被删除。", L"\n\nExisting counts and packs will be retained.");
     config.pszContent = content.c_str();
     config.pszVerificationText = Text(L"登录后自动启动", L"Start automatically at login");
     if (SamePath(CommandImage(RegistryText(l.runKey, L"NiuMaMerit")), Executable(l))) config.dwFlags |= TDF_VERIFICATION_FLAG_CHECKED;
-    const TASKDIALOG_BUTTON button{IDOK, Text(L"安装并启动", L"Install and start")};
-    config.cButtons = 1; config.pButtons = &button; config.nDefaultButton = IDOK;
+    const TASKDIALOG_BUTTON buttons[] = {
+        {IDOK, Text(L"安装并启动", L"Install and start")},
+        {IDCANCEL, Text(L"取消", L"Cancel")}};
+    config.cButtons = 2; config.pButtons = buttons; config.nDefaultButton = IDOK;
     int selected = IDCANCEL; BOOL startup = FALSE;
     Require(SUCCEEDED(TaskDialogIndirect(&config, &selected, nullptr, &startup)), L"Installation dialog unavailable.");
     if (selected != IDOK) return {true, 0, {}};

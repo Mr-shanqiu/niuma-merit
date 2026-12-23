@@ -307,7 +307,24 @@ inline int TrackMenu(HMENU menu, UINT flags, POINT point, HWND owner) {
 struct MenuItem { const wchar_t* text; const wchar_t* icon; bool checked; bool dividerBefore; };
 inline bool MeasureMenu(MEASUREITEMSTRUCT* item, UINT dpi) {
   if (!item || item->CtlType != ODT_MENU || !item->itemData) return false;
-  item->itemWidth = Dip(248, dpi); item->itemHeight = Dip(40, dpi); return true;
+  const auto& data = *reinterpret_cast<const MenuItem*>(item->itemData);
+  int width = Dip(248, dpi);
+  HDC dc = GetDC(nullptr);
+  if (dc) {
+    HFONT font = Font(dpi);
+    HGDIOBJ old = SelectObject(dc, font);
+    RECT text{};
+    if (DrawTextW(dc, data.text, -1, &text, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT)) {
+      const int need = text.right - text.left + Dip(data.icon && *data.icon ? 79 : 47, dpi);
+      if (need > width) width = need;
+    }
+    SelectObject(dc, old);
+    DeleteObject(font);
+    ReleaseDC(nullptr, dc);
+  }
+  item->itemWidth = width;
+  item->itemHeight = Dip(40, dpi);
+  return true;
 }
 inline bool DrawMenuFrame(DRAWITEMSTRUCT* item, UINT dpi) {
   if (!item || item->CtlType != ODT_MENU || !item->itemData) return false;
